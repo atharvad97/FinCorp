@@ -1,0 +1,58 @@
+name: Build and Push Backend & Frontend Images to Artifact Registry
+on:
+  workflow_dispatch:
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Authenticate to GCP as workload SA for docker push
+        uses: google-github-actions/auth@v2
+        with:
+          export_environment_variables: true
+          project_id: hack-team-finbots
+          workload_identity_provider: projects/785558430619/locations/global/workloadIdentityPools/github-2023/providers/github-2023
+          service_account: workload@hack-team-finbots.iam.gserviceaccount.com
+
+      - name: Set up gcloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Ensure Artifact Registry repository exists
+        run: |
+          if gcloud artifacts repositories describe finbots-backend --location=us-central1 &> /dev/null; then
+            echo "Backend repository exists"
+          else
+            gcloud artifacts repositories create finbots-backend --location=us-central1 --repository-format=docker
+          fi
+          if gcloud artifacts repositories describe finbots-frontend --location=us-central1 &> /dev/null; then
+            echo "Frontend repository exists"
+          else
+            gcloud artifacts repositories create finbots-frontend --location=us-central1 --repository-format=docker
+          fi
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+      - name: Build Backend Image
+        run: |
+          docker build -t us-central1-docker.pkg.dev/hack-team-finbots/finbots-backend/backend:latest ./backend
+
+      - name: Push Backend Image
+        run: |
+          docker push us-central1-docker.pkg.dev/hack-team-finbots/finbots-backend/backend:latest
+
+      - name: Build Frontend Image
+        run: |
+          docker build -t us-central1-docker.pkg.dev/hack-team-finbots/finbots-frontend/frontend:latest ./frontend
+
+      - name: Push Frontend Image
+        run: |
+          docker push us-central1-docker.pkg.dev/hack-team-finbots/finbots-frontend/frontend:latest

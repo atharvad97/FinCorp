@@ -1,0 +1,11 @@
+fastapi
+sqlalchemy
+pydantic
+groq
+langdetect
+googletrans
+uuid
+pymongo[srv]==3.12
+mongoengine
+dnspython
+uvicorn
